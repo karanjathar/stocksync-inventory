@@ -6,6 +6,7 @@ import { hi } from './hi';
 import { I18nProvider, LanguageSwitch, localeOf, translate, useT } from '.';
 import { Login } from '../pages/Login';
 import { Shop } from '../pages/Shop';
+import { ShopOrder } from '../pages/ShopOrder';
 import { AuthProvider } from '../auth';
 import { dateTime, money, setFormatLocale } from '../format';
 import { mockApi } from '../test/setup';
@@ -93,6 +94,28 @@ describe('screens in Hindi', () => {
     expect(screen.getByText('💵 डिलीवरी पर नकद भुगतान करें।')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'ऑर्डर करें' })).toBeInTheDocument();
     expect(screen.getByLabelText('उत्पाद खोजें')).toBeInTheDocument();
+    localStorage.clear();
+  });
+
+  it('the shopper\'s order page, in each state', async () => {
+    localStorage.setItem('stocksync.lang', 'hi');
+    const base = { shop: 'corner', invoiceAvailable: false, number: 7, status: 'PENDING', paymentMethod: 'COD', paymentStatus: 'UNPAID', totalCents: 49900, currency: 'INR', items: [{ name: 'टी-शर्ट', quantity: 1 }] };
+    const show = async (over: object) => {
+      mockApi({ '/public/orders/tok': { ...base, ...over } });
+      const view = render(<I18nProvider><MemoryRouter initialEntries={['/shop/order/tok']}><Routes><Route path="/shop/order/:token" element={<ShopOrder />} /></Routes></MemoryRouter></I18nProvider>);
+      await screen.findByText('ऑर्डर #7');
+      return view;
+    };
+    let v = await show({});
+    expect(screen.getByText(/ऑर्डर हो गया। डिलीवरी पर नकद भुगतान करें।/)).toBeInTheDocument();
+    expect(screen.getByText('लंबित')).toBeInTheDocument(); expect(screen.getByText('कुल')).toBeInTheDocument();
+    v.unmount();
+    v = await show({ paymentMethod: 'ONLINE', paymentStatus: 'PAID', status: 'CONFIRMED' });
+    expect(screen.getByText('✅ भुगतान मिल गया — आपके ऑर्डर की पुष्टि हो गई। धन्यवाद!')).toBeInTheDocument();
+    v.unmount();
+    v = await show({ status: 'CANCELLED', paymentMethod: 'ONLINE', paymentStatus: 'REFUND_DUE' });
+    expect(screen.getByText(/यह ऑर्डर रद्द कर दिया गया। आपका भुगतान लौटाया जाएगा।/)).toBeInTheDocument();
+    v.unmount();
     localStorage.clear();
   });
 });

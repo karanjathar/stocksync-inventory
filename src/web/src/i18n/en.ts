@@ -23,5 +23,15 @@ export const en = {
   'shop.phone': 'Phone (WhatsApp)', 'shop.payment': 'Payment', 'shop.payOnline': 'Pay online (UPI / cards)', 'shop.cod': 'Cash on delivery', 'shop.willPayOnline': '💳 You will pay online (UPI / cards).',
   'shop.willPayCod': '💵 Pay cash on delivery.', 'shop.unavailable': 'Ordering is temporarily unavailable. Please try again later', 'shop.orWhatsApp': ' or order on WhatsApp',
   'shop.placeOrder': 'Place order', 'shop.orderOnWhatsApp': '💬 Or order on WhatsApp', 'shop.cartEmpty': 'Your cart is empty.',
+  // the shopper's order page
+  'so.loading': 'Loading your order…', 'so.notFound1': 'We couldn\'t find that order. Check the link you were given, or', 'so.notFound2': 'go back to the shop', 'so.title': 'Your order', 'so.back': '← Back to shop',
+  'so.order': 'Order #{n}', 'so.payNow': '💳 Pay {total} now', 'so.creating': 'Creating link…', 'so.newLink': '💳 Get a new payment link ({total})', 'so.invoice': '🧾 Download your tax invoice (PDF)', 'so.total': 'Total',
+  'so.payFail': 'Could not open the payment page. Please try again.',
+  'so.status.PENDING': 'pending', 'so.status.CONFIRMED': 'confirmed', 'so.status.FULFILLED': 'fulfilled', 'so.status.CANCELLED': 'cancelled',
+  'so.cancelled': 'This order was cancelled.', 'so.cancelledRefundDue': ' Your payment will be refunded.', 'so.cancelledRefunded': ' Your payment has been refunded.',
+  'so.refunded': 'Your payment has been refunded. It can take a few days to show up in your account.', 'so.refundDue': 'We received your payment but couldn\'t complete the order. A refund is on its way — sorry for the trouble.',
+  'so.paidPending': '✅ Payment received. We\'ll confirm your order shortly.', 'so.paidFulfilled': '✅ Payment received — your order is fulfilled. Thank you!', 'so.paidConfirmed': '✅ Payment received — your order is confirmed. Thank you!',
+  'so.confirming': '⏳ Confirming your payment with the bank… this usually takes a few seconds.', 'so.waitingConfirm': 'We\'re still waiting for the payment confirmation. If you\'ve already paid, we\'ll message you once it arrives — otherwise you can pay below.',
+  'so.waiting': '⏳ Waiting for payment…', 'so.codPlaced': '✅ Order placed. Pay cash on delivery.', 'so.codPending': 'We\'ll confirm it shortly.', 'so.codFulfilled': 'It has been fulfilled.', 'so.codConfirmed': 'It\'s confirmed and being prepared.',
 } as const;
 export type Key = keyof typeof en;

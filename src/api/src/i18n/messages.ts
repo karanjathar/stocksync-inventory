@@ -36,6 +36,18 @@ export const en = {
   'bot.help.price': '• price <SKU> — check the price', 'bot.help.order': '• order <SKU> <qty> — place an order', 'bot.help.status': '• status <order#> — track your order',
   'bot.help.lang': '• hindi / english — change language',
   'ai.choose': 'Which one do you mean? Tap to choose 👇', 'ai.choose.button': 'Choose', 'ai.choose.section': 'Options',
+  'cmd.st.PENDING': 'PENDING', 'cmd.st.CONFIRMED': 'CONFIRMED', 'cmd.st.FULFILLED': 'FULFILLED', 'cmd.st.CANCELLED': 'CANCELLED', // the text command has always shown the status in capitals
+  'cmd.stock': '{name} ({sku}): {n} {unit} available.', 'cmd.price': '{name} ({sku}): {price} per {unit}.', 'cmd.catalog.title': '{name} catalog:', 'cmd.catalog.hint': 'Reply "order <SKU> <qty>" to order.',
+  'cmd.catalog.empty': 'Our catalog is being restocked. Please check back soon!', 'cmd.status.notFound': 'Sorry, we couldn\'t find order {n} for you.',
+  'cmd.order.usage': 'To order, send: order <SKU> <qty>  (e.g. "order TEE 2")', 'cmd.order.only': 'Sorry, we only have {n} {unit} of {name} right now.',
+  'cmd.order.received': '✅ Order #{n} received: {items} = {total}. We\'ll confirm shortly. Reply "status {n}" any time.', 'cmd.order.failed': 'Sorry, we couldn\'t place that order: {message}',
+  'cmd.unknownSku': 'Sorry, we couldn\'t find a product with SKU "{sku}". Send "catalog" to see our products.', 'cmd.orderLine': 'Order #{n} is {status}: {lines} — total {total}.',
+  'pay.link.created': '✅ Order #{n} created.', 'pay.link.body': '💳 Total {total}. Tap the button below to pay securely (UPI, card or netbanking). This link is valid for {valid}.', 'pay.link.label': 'Pay {total}',
+  'valid.hours': '{n} hours', 'valid.minutes': '{n} minutes', 'btn.tryAgain': '🔁 Try again',
+  'pay.link.failedNew': '✅ Order #{n} is created, but we couldn\'t create the payment link right now. Please try again in a moment.', 'pay.link.failed': 'We couldn\'t create the payment link right now. Please try again in a moment.',
+  'pay.refunded': '💸 Your refund of {total} for order #{n} has been issued. It can take a few days to show up in your account.', 'pay.second': 'We received a second payment for order #{n}. We\'ll refund the extra payment shortly.',
+  'pay.refundNotice': 'We received your payment for order #{n} but couldn\'t complete the order. We\'ll refund you shortly — sorry for the trouble.',
+  'pay.received': '✅ Payment received for order #{n}. Thank you!', 'pay.receivedLater': '✅ Payment of {total} received for order #{n}. We\'ll confirm it shortly.',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -72,6 +84,18 @@ export const hi: Record<MessageKey, string> = {
   'bot.help.price': '• price <SKU> — कीमत जाँचें', 'bot.help.order': '• order <SKU> <मात्रा> — ऑर्डर करें', 'bot.help.status': '• status <ऑर्डर#> — ऑर्डर ट्रैक करें',
   'bot.help.lang': '• hindi / english — भाषा बदलें',
   'ai.choose': 'आप कौन सा लेना चाहते हैं? चुनने के लिए दबाएँ 👇', 'ai.choose.button': 'चुनें', 'ai.choose.section': 'विकल्प',
+  'cmd.st.PENDING': 'लंबित', 'cmd.st.CONFIRMED': 'की पुष्टि हो गई', 'cmd.st.FULFILLED': 'पूरा हो गया', 'cmd.st.CANCELLED': 'रद्द हो गया',
+  'cmd.stock': '{name} ({sku}): {n} {unit} उपलब्ध।', 'cmd.price': '{name} ({sku}): {price} प्रति {unit}।', 'cmd.catalog.title': '{name} कैटलॉग:', 'cmd.catalog.hint': 'ऑर्डर करने के लिए लिखें "order <SKU> <मात्रा>"।',
+  'cmd.catalog.empty': 'हमारा कैटलॉग दोबारा भरा जा रहा है। कृपया थोड़ी देर बाद देखें!', 'cmd.status.notFound': 'क्षमा करें, हमें आपके लिए ऑर्डर {n} नहीं मिला।',
+  'cmd.order.usage': 'ऑर्डर करने के लिए भेजें: order <SKU> <मात्रा>  (जैसे "order TEE 2")', 'cmd.order.only': 'क्षमा करें, अभी हमारे पास {name} के केवल {n} {unit} हैं।',
+  'cmd.order.received': '✅ ऑर्डर #{n} मिल गया: {items} = {total}। हम जल्द ही पुष्टि करेंगे। कभी भी लिखें "status {n}"।', 'cmd.order.failed': 'क्षमा करें, हम वह ऑर्डर नहीं कर सके: {message}',
+  'cmd.unknownSku': 'क्षमा करें, SKU "{sku}" वाला कोई उत्पाद नहीं मिला। उत्पाद देखने के लिए "catalog" भेजें।', 'cmd.orderLine': 'ऑर्डर #{n} {status}: {lines} — कुल {total}।',
+  'pay.link.created': '✅ ऑर्डर #{n} बन गया।', 'pay.link.body': '💳 कुल {total}। सुरक्षित भुगतान (UPI, कार्ड या नेटबैंकिंग) के लिए नीचे का बटन दबाएँ। यह लिंक {valid} तक मान्य है।', 'pay.link.label': '{total} चुकाएँ',
+  'valid.hours': '{n} घंटे', 'valid.minutes': '{n} मिनट', 'btn.tryAgain': '🔁 फिर कोशिश करें',
+  'pay.link.failedNew': '✅ ऑर्डर #{n} बन गया है, लेकिन अभी भुगतान लिंक नहीं बन सका। कृपया थोड़ी देर में फिर कोशिश करें।', 'pay.link.failed': 'अभी भुगतान लिंक नहीं बन सका। कृपया थोड़ी देर में फिर कोशिश करें।',
+  'pay.refunded': '💸 ऑर्डर #{n} के लिए आपका {total} का रिफंड कर दिया गया है। आपके खाते में दिखने में कुछ दिन लग सकते हैं।', 'pay.second': 'हमें ऑर्डर #{n} का दूसरा भुगतान मिला है। हम अतिरिक्त भुगतान जल्द लौटा देंगे।',
+  'pay.refundNotice': 'हमें ऑर्डर #{n} का आपका भुगतान मिला, लेकिन हम ऑर्डर पूरा नहीं कर सके। हम जल्द ही आपको पैसे लौटा देंगे — असुविधा के लिए क्षमा करें।',
+  'pay.received': '✅ ऑर्डर #{n} का भुगतान मिल गया। धन्यवाद!', 'pay.receivedLater': '✅ ऑर्डर #{n} के लिए {total} का भुगतान मिल गया। हम जल्द ही पुष्टि करेंगे।',
 };
 
 const catalogs: Record<Lang, Record<MessageKey, string>> = { en, hi };

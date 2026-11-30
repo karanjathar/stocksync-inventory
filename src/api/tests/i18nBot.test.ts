@@ -139,4 +139,41 @@ describe('the bot speaks the customer\'s language', () => {
     expect((await request(t0.app).patch('/api/auth/language').set(h(a)).send({ language: 'hi', extra: 1 })).status).toBe(400);
     expect((await request(t0.app).patch('/api/auth/language').send({ language: 'hi' })).status).toBe(401);
   });
+
+  it('the text commands answer in the customer\'s language (stock, price, catalog, order, status)', async () => {
+    const hiFrom = '919100000011'; const enFrom = '919100000012';
+    await say(hiFrom, 'हिंदी'); await say(enFrom, 'english');
+    expect((await say(hiFrom, 'stock TEE')).text).toBe('T-Shirt (TEE): 5 pcs उपलब्ध।');
+    expect((await say(enFrom, 'stock TEE')).text).toBe('T-Shirt (TEE): 5 pcs available.');
+    expect((await say(hiFrom, 'price TEE')).text).toMatch(/प्रति pcs।$/);
+    expect((await say(hiFrom, 'stock NOPE')).text).toMatch(/SKU "NOPE" वाला कोई उत्पाद नहीं मिला/);
+    expect((await say(enFrom, 'stock NOPE')).text).toMatch(/Sorry, we couldn't find a product with SKU "NOPE"/);
+    const catalog = await say(hiFrom, 'catalog');
+    expect(catalog.text).toContain('कैटलॉग:'); expect(catalog.text).toContain('ऑर्डर करने के लिए लिखें');
+    const placed = await say(hiFrom, 'order TEE 1');
+    expect(placed.text).toMatch(/^✅ ऑर्डर #\d+ मिल गया: 1 × T-Shirt = .* हम जल्द ही पुष्टि करेंगे/);
+    const n = /#(\d+)/.exec(placed.text)![1]!;
+    expect((await say(hiFrom, `status ${n}`)).text).toMatch(/^ऑर्डर #\d+ लंबित: 1 × T-Shirt — कुल /);
+    expect((await say(enFrom, `status ${n}`)).text).toMatch(/^Sorry, we couldn't find order/);       // not their order, and in their language
+    expect((await say(hiFrom, 'order TEE 99')).text).toMatch(/क्षमा करें, अभी हमारे पास T-Shirt के केवल \d+ pcs हैं/);
+    expect((await say(hiFrom, 'order')).text).toContain('ऑर्डर करने के लिए भेजें');
+  });
+
+  it('payment messages go out in the customer\'s language even from a webhook or staff action (no chat request in progress)', async () => {
+    const from = '919100000013';
+    await say(from, 'हिंदी');
+    await say(from, 'order TEE 1');
+    const customer = await t0.c.customers.findOrCreateByChannel('whatsapp', from, 'x');
+    const order = (await t0.c.orders.list({ customerId: customer.id, limit: 1 }))[0]!;
+    const english = await t0.c.customers.findOrCreateByChannel('whatsapp', '919100000014', 'y');
+    const enOrder = await t0.c.orders.create({ customerId: english.id, channel: 'whatsapp', items: [{ productId: ids.tee.id, quantity: 1 }] });
+    await t0.c.customers.setLanguage(english.id, 'en');
+    const p = { id: 'p', orderId: order.id, provider: 'razorpay' as const, providerRef: 'plink_x', referenceId: 'r', status: 'CREATED' as const, amountCents: order.totalCents, currency: 'INR',
+      shortUrl: 'https://rzp.io/i/x', providerPaymentId: null, expiresAt: new Date(Date.now() + 3 * 3_600_000).toISOString(), createdAt: new Date().toISOString() };
+    const hiReply = await t0.c.payments.linkReply(order, p, true);
+    expect(hiReply.text).toContain('✅ ऑर्डर #'); expect(hiReply.text).toContain('3 घंटे'.replace('3', String(Math.round(180 / 60))));
+    expect(hiReply.link!.label).toMatch(/चुकाएँ$/);
+    const enReply = await t0.c.payments.linkReply(enOrder, { ...p, orderId: enOrder.id }, true);
+    expect(enReply.text).toContain('Tap the button below to pay securely'); expect(enReply.link!.label).toMatch(/^Pay /);
+  });
 });

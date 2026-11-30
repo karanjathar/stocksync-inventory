@@ -11,6 +11,7 @@ import { RazorpayError } from '../payments/razorpay.js';
 import { renderPlain, type BotReply } from '../channels/reply.js';
 import type { Order, OrderStatus } from '../domain/types.js';
 import { formatMoney } from './money.js';
+import { translate, type Lang, type MessageKey } from '../i18n/messages.js';
 import type { PaymentOptions } from './chatFlow.js';
 import type { RazorpayProvider } from '../payments/razorpay.js';
 import type { CustomersRepo } from '../repositories/customers.js';
@@ -37,6 +38,12 @@ export class PaymentService {
     private readonly events: EventBus,
     private readonly messenger: Messenger,
   ) {}
+
+  /** The customer's own language (these messages go out from webhooks and staff actions, where no chat request sets it). */
+  private async say(order: Order, key: MessageKey, params: Record<string, string | number> = {}): Promise<string> {
+    const lang: Lang = (await this.customers.get(order.customerId))?.language ?? 'en';
+    return translate(lang, key, params);
+  }
 
   async config(): Promise<PaymentsConfig> {
     const s = await this.settings.get();
@@ -213,7 +220,7 @@ export class PaymentService {
     if (!moved.rowCount) throw new ConflictError('Only orders awaiting a refund can be marked as refunded');
     this.events.publish({ type: 'payment.updated', orderId: order.id, number: order.number, paymentStatus: 'REFUNDED' });
     const money = formatMoney(order.totalCents, (await this.settings.get()).currency);
-    await this.sendToCustomer(order, { text: `💸 Your refund of ${money} for order #${order.number} has been issued. It can take a few days to show up in your account.` }, 'refunded');
+    await this.sendToCustomer(order, { text: await this.say(order, 'pay.refunded', { total: money, n: order.number }) }, 'refunded');
     return order;
   }
 
@@ -222,10 +229,10 @@ export class PaymentService {
     const s = await this.settings.get();
     const money = formatMoney(order.totalCents, s.currency);
     const mins = Math.max(0, Math.round((new Date(p.expiresAt).getTime() - Date.now()) / 60_000));
-    const valid = mins >= 120 ? `${Math.round(mins / 60)} hours` : `${mins} minutes`;
+    const valid = await this.say(order, mins >= 120 ? 'valid.hours' : 'valid.minutes', { n: mins >= 120 ? Math.round(mins / 60) : mins });
     return {
-      text: `${isNew ? `✅ Order #${order.number} created.\n` : ''}💳 Total ${money}. Tap the button below to pay securely (UPI, card or netbanking). This link is valid for ${valid}.`,
-      link: { label: `Pay ${money}`, url: p.shortUrl },
+      text: `${isNew ? `${await this.say(order, 'pay.link.created', { n: order.number })}\n` : ''}${await this.say(order, 'pay.link.body', { total: money, valid })}`,
+      link: { label: await this.say(order, 'pay.link.label', { total: money }), url: p.shortUrl },
     };
   }
 
@@ -235,11 +242,11 @@ export class PaymentService {
       try {
         return await this.linkReply(order, await this.linkForOrder(order.id), isNew);
       } catch (err) {
-        if (err instanceof AppError && err.status === 409) return { text: `Sorry — ${err.message}.` };
+        if (err instanceof AppError && err.status === 409) return { text: await this.say(order, 'sorry.prefix', { message: `${err.message}.` }) };
         if (!(err instanceof AppError)) this.logger.error({ err: String(err) }, 'unexpected error creating payment link');
         return {
-          text: `${isNew ? `✅ Order #${order.number} is created, but we` : 'We'} couldn't create the payment link right now. Please try again in a moment.`,
-          buttons: [{ id: `paylink:${order.number}`, title: '🔁 Try again' }, { id: 'orders', title: '📦 My orders' }],
+          text: await this.say(order, isNew ? 'pay.link.failedNew' : 'pay.link.failed', { n: order.number }),
+          buttons: [{ id: `paylink:${order.number}`, title: await this.say(order, 'btn.tryAgain') }, { id: 'orders', title: await this.say(order, 'btn.orders') }],
         };
       }
     };
@@ -342,18 +349,18 @@ export class PaymentService {
     if (settled.duplicate) {
       const money = formatMoney(paidCents, (await this.settings.get()).currency);
       await this.alertStaff(`⚠️ Duplicate payment for order #${order.number}: ${settled.duplicate} (${money}) was paid after the order was already paid. Refund the extra payment in Razorpay.`);
-      await this.sendToCustomer(order, { text: `We received a second payment for order #${order.number}. We'll refund the extra payment shortly.` }, 'refund_due');
+      await this.sendToCustomer(order, { text: await this.say(order, 'pay.second', { n: order.number }) }, 'refund_due');
       return;
     }
     if (settled.fresh) this.events.publish({ type: 'payment.updated', orderId: order.id, number: order.number, paymentStatus: order.paymentStatus });
     if (!settled.good) {
       if (!settled.fresh) return; // staff were already alerted when it was first settled
       await this.alertStaff(`⚠️ Payment received for order #${order.number} but it needs attention (amount mismatch or order cancelled). Refund due in Razorpay.`);
-      await this.sendToCustomer(order, { text: REFUND_NOTICE(order.number) }, 'refund_due');
+      await this.sendToCustomer(order, { text: await this.say(order, 'pay.refundNotice', { n: order.number }) }, 'refund_due');
       return;
     }
     if (order.status !== 'PENDING') { // staff already confirmed it manually: confirm the payment to the customer
-      if (settled.fresh) await this.sendToCustomer(order, { text: `✅ Payment received for order #${order.number}. Thank you!` }, 'payment_received');
+      if (settled.fresh) await this.sendToCustomer(order, { text: await this.say(order, 'pay.received', { n: order.number }) }, 'payment_received');
       return;
     }
     try {
@@ -365,14 +372,14 @@ export class PaymentService {
         // so staff can confirm it by hand (choosing a warehouse) — and the customer is reassured, not told to expect a refund.
         const money = formatMoney(order.totalCents, (await this.settings.get()).currency);
         await this.alertStaff(`⚠️ Order #${order.number} is PAID (${money}) but could not be auto-confirmed: no default warehouse is set. Set one in Settings, then confirm the order manually.`);
-        await this.sendToCustomer(order, { text: `✅ Payment of ${money} received for order #${order.number}. We'll confirm it shortly.` }, 'payment_received');
+        await this.sendToCustomer(order, { text: await this.say(order, 'pay.receivedLater', { total: money, n: order.number }) }, 'payment_received');
         return;
       }
       await this.pool.query("UPDATE orders SET payment_status = 'REFUND_DUE', updated_at = now() WHERE id = $1", [order.id]);
       order = (await this.orders.get(order.id))!;
       this.events.publish({ type: 'payment.updated', orderId: order.id, number: order.number, paymentStatus: 'REFUND_DUE' });
       await this.alertStaff(`⚠️ Order #${order.number} was paid online but could not be confirmed (${err.message}). Please refund the customer in Razorpay.`);
-      await this.sendToCustomer(order, { text: REFUND_NOTICE(order.number) }, 'refund_due');
+      await this.sendToCustomer(order, { text: await this.say(order, 'pay.refundNotice', { n: order.number }) }, 'refund_due');
     }
   }
 
@@ -415,7 +422,7 @@ export class PaymentService {
     if (!found.announce) return;
     this.events.publish({ type: 'payment.updated', orderId: order.id, number: order.number, paymentStatus: 'REFUNDED' });
     const money = formatMoney(order.totalCents, (await this.settings.get()).currency);
-    await this.sendToCustomer(order, { text: `💸 Your refund of ${money} for order #${order.number} has been issued. It can take a few days to show up in your account.` }, 'refunded');
+    await this.sendToCustomer(order, { text: await this.say(order, 'pay.refunded', { total: money, n: order.number }) }, 'refunded');
   }
 
   private async alertStaff(text: string): Promise<void> {
@@ -425,8 +432,6 @@ export class PaymentService {
     }
   }
 }
-
-const REFUND_NOTICE = (n: number) => `We received your payment for order #${n} but couldn't complete the order. We'll refund you shortly — sorry for the trouble.`;
 
 // Permissive on purpose: only the fields we act on are checked (docs/3_SCHEMAS.md §3.11).
 const webhookSchema = z.object({

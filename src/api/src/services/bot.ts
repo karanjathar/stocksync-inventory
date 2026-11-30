@@ -7,7 +7,7 @@ import type { OrdersService } from './orders.js';
 import type { SettingsService } from './settings.js';
 
 import { formatMoney } from './money.js';
-import { detectLanguage, languageCommand, runWithLang, t, type Lang } from '../i18n/messages.js';
+import { detectLanguage, languageCommand, runWithLang, t, type Lang, type MessageKey } from '../i18n/messages.js';
 import type { ChatFlow } from './chatFlow.js';
 
 export { formatMoney };
@@ -86,19 +86,19 @@ export class BotService {
       case 'stock': {
         const p = args[0] ? await this.products.getBySku(args[0]) : undefined;
         if (!p || !p.isActive) return this.unknownSku(args[0]);
-        return `${p.name} (${p.sku}): ${p.totalQuantity} ${p.unit} available.`;
+        return t('cmd.stock', { name: p.name, sku: p.sku, n: p.totalQuantity, unit: p.unit });
       }
       case 'price': {
         const p = args[0] ? await this.products.getBySku(args[0]) : undefined;
         if (!p || !p.isActive) return this.unknownSku(args[0]);
-        return `${p.name} (${p.sku}): ${money(p.priceCents)} per ${p.unit}.`;
+        return t('cmd.price', { name: p.name, sku: p.sku, price: money(p.priceCents), unit: p.unit });
       }
       case 'catalog':
       case 'menu': {
         const list = (await this.products.list({ activeOnly: true, limit: 200 })).filter((p) => p.totalQuantity > 0).slice(0, 10);
-        if (!list.length) return 'Our catalog is being restocked. Please check back soon!';
-        return [`${s.businessName} catalog:`, ...list.map((p) => `• ${p.sku} — ${p.name} — ${money(p.priceCents)}`),
-          '', 'Reply "order <SKU> <qty>" to order.'].join('\n');
+        if (!list.length) return t('cmd.catalog.empty');
+        return [t('cmd.catalog.title', { name: s.businessName }), ...list.map((p) => `• ${p.sku} — ${p.name} — ${money(p.priceCents)}`),
+          '', t('cmd.catalog.hint')].join('\n');
       }
       case 'order':
         return this.placeOrder(msg, [args], money);
@@ -106,7 +106,7 @@ export class BotService {
         const n = Number(args[0]?.replace('#', ''));
         const order = Number.isInteger(n) && n > 0 ? await this.orders.getByNumber(n) : undefined;
         const customer = await this.customers.findOrCreateByChannel(msg.channel, msg.from, msg.senderName);
-        if (!order || order.customerId !== customer.id) return `Sorry, we couldn't find order ${(args[0] ?? '').slice(0, 20)} for you.`;
+        if (!order || order.customerId !== customer.id) return t('cmd.status.notFound', { n: (args[0] ?? '').slice(0, 20) });
         return describeOrder(order, money);
       }
       default:
@@ -118,14 +118,14 @@ export class BotService {
   }
 
   private async placeOrder(msg: InboundMessage, lines: string[][], money: (c: number) => string): Promise<string> {
-    const usage = 'To order, send: order <SKU> <qty>  (e.g. "order TEE 2")';
+    const usage = t('cmd.order.usage');
     const items: { productId: string; quantity: number; label: string }[] = [];
     for (const [sku, rawQty] of lines.slice(0, 20)) {
       const qty = Number(rawQty);
       if (!sku || !Number.isInteger(qty) || qty < 1 || qty > 1000) return usage;
       const p = await this.products.getBySku(sku);
       if (!p || !p.isActive) return this.unknownSku(sku);
-      if (p.totalQuantity < qty) return `Sorry, we only have ${p.totalQuantity} ${p.unit} of ${p.name} right now.`;
+      if (p.totalQuantity < qty) return t('cmd.order.only', { n: p.totalQuantity, unit: p.unit, name: p.name });
       items.push({ productId: p.id, quantity: qty, label: `${qty} × ${p.name}` });
     }
     if (!items.length) return usage;
@@ -134,19 +134,19 @@ export class BotService {
       const order = await this.orders.create({
         customerId: customer.id, channel: msg.channel, items: items.map(({ productId, quantity }) => ({ productId, quantity })),
       });
-      return `✅ Order #${order.number} received: ${items.map((i) => i.label).join(', ')} = ${money(order.totalCents)}. We'll confirm shortly. Reply "status ${order.number}" any time.`;
+      return t('cmd.order.received', { n: order.number, items: items.map((i) => i.label).join(', '), total: money(order.totalCents) });
     } catch (err) {
-      if (err instanceof AppError) return `Sorry, we couldn't place that order: ${err.message}`;
+      if (err instanceof AppError) return t('cmd.order.failed', { message: err.message });
       throw err;
     }
   }
 
   private unknownSku(sku: string | undefined): string {
-    return `Sorry, we couldn't find a product with SKU "${(sku ?? '').slice(0, 40)}". Send "catalog" to see our products.`;
+    return t('cmd.unknownSku', { sku: (sku ?? '').slice(0, 40) });
   }
 }
 
 export function describeOrder(order: Order, money: (c: number) => string): string {
   const lines = order.items.map((i) => `${i.quantity} × ${i.name}`).join(', ');
-  return `Order #${order.number} is ${order.status}: ${lines} — total ${money(order.totalCents)}.`;
+  return t('cmd.orderLine', { n: order.number, status: t(`cmd.st.${order.status}` as MessageKey), lines, total: money(order.totalCents) });
 }

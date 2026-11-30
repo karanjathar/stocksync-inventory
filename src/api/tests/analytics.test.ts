@@ -115,7 +115,8 @@ describe('dead stock', () => {
   it('lists stock that has not left for N days, never a product that sold recently', async () => {
     const res = await get(staff, '/dead-stock?days=60');
     expect(res.body.products.map((p: { sku: string }) => p.sku)).toEqual(['DUSTY']);
-    expect(res.body.products[0]).toMatchObject({ inStock: 20, stockValueCents: 20_000, daysSinceSold: 100 });
+    expect(res.body.products[0]).toMatchObject({ inStock: 20, stockValueCents: 20_000 });
+    expect([99, 100]).toContain(res.body.products[0].daysSinceSold);   // the movement is dated 12:00 UTC, so the whole-day count depends on the time of day the test runs
     expect((await get(staff, '/dead-stock?days=200')).body.products).toEqual([]);          // its last movement was 100 days ago: not dead by a 200-day yardstick
   });
 

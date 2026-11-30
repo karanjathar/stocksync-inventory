@@ -5,6 +5,8 @@ import { money } from '../format';
 import { isSafePaymentUrl, redirectTo } from '../redirect';
 import { Badge, Card, ErrorBanner } from '../components/ui';
 import type { PublicOrderStatus } from '../api/types';
+import { LanguageSwitch, useT } from '../i18n';
+import type { Key } from '../i18n/en';
 
 const POLL_MS = 3000;
 const GIVE_UP_MS = 2 * 60_000;
@@ -13,6 +15,7 @@ const waiting = (o: PublicOrderStatus) => o.paymentMethod === 'ONLINE' && o.paym
 
 /** Public order page (/shop/order/:token): shows live status and keeps polling while an online payment is pending. */
 export function ShopOrder() {
+  const { t } = useT();
   const { token = '' } = useParams();
   const [search] = useSearchParams();
   const [order, setOrder] = useState<PublicOrderStatus | null>(null);
@@ -56,7 +59,7 @@ export function ShopOrder() {
     try {
       const res = await api<{ paymentUrl: string }>(`/public/orders/${encodeURIComponent(token)}/payment-link`, { body: {} });
       if (isSafePaymentUrl(res.paymentUrl)) redirectTo(res.paymentUrl);
-      else setError('Could not open the payment page. Please try again.');
+      else setError(t('so.payFail'));
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -65,9 +68,9 @@ export function ShopOrder() {
   };
 
   if (notFound) {
-    return <Shell><Card><p>We couldn't find that order. Check the link you were given, or <Link to="/shop">go back to the shop</Link>.</p></Card></Shell>;
+    return <Shell><Card><p>{t('so.notFound1')} <Link to="/shop">{t('so.notFound2')}</Link>.</p></Card></Shell>;
   }
-  if (!order) return <Shell>{error ? <ErrorBanner error={error} /> : <p className="muted">Loading your order…</p>}</Shell>;
+  if (!order) return <Shell>{error ? <ErrorBanner error={error} /> : <p className="muted">{t('so.loading')}</p>}</Shell>;
 
   const total = money(order.totalCents, order.currency);
   const payUrl = isSafePaymentUrl(order.paymentUrl) ? order.paymentUrl : undefined;
@@ -75,63 +78,61 @@ export function ShopOrder() {
     <Shell shop={order.shop}>
       <Card>
         <div className="row">
-          <h1 style={{ fontSize: '1.4rem' }}>Order #{order.number}</h1>
+          <h1 style={{ fontSize: '1.4rem' }}>{t('so.order', { n: order.number })}</h1>
           <span className="spacer" />
-          <Badge tone={order.status === 'CANCELLED' ? 'bad' : order.paymentStatus === 'PAID' ? 'good' : 'warn'}>{order.status.toLowerCase()}</Badge>
+          <Badge tone={order.status === 'CANCELLED' ? 'bad' : order.paymentStatus === 'PAID' ? 'good' : 'warn'}>{t(`so.status.${order.status}` as Key)}</Badge>
         </div>
         <ErrorBanner error={error} />
         <Message order={order} gaveUp={gaveUp} redirectedAsPaid={redirectedAsPaid} />
         {waiting(order) && (payUrl ? (
-          <p><a className="primary" role="link" href={payUrl} style={{ display: 'inline-block', padding: '8px 14px', borderRadius: 8, textDecoration: 'none' }}>💳 Pay {total} now</a></p>
+          <p><a className="primary" role="link" href={payUrl} style={{ display: 'inline-block', padding: '8px 14px', borderRadius: 8, textDecoration: 'none' }}>{t('so.payNow', { total })}</a></p>
         ) : (
-          <p><button className="primary" disabled={renewing} onClick={() => void renew()}>{renewing ? 'Creating link…' : `💳 Get a new payment link (${total})`}</button></p>
+          <p><button className="primary" disabled={renewing} onClick={() => void renew()}>{renewing ? t('so.creating') : t('so.newLink', { total })}</button></p>
         ))}
         {order.invoiceAvailable && (
-          <p><a href={`/api/public/orders/${encodeURIComponent(token)}/invoice.pdf`} target="_blank" rel="noopener noreferrer">🧾 Download your tax invoice (PDF)</a></p>
+          <p><a href={`/api/public/orders/${encodeURIComponent(token)}/invoice.pdf`} target="_blank" rel="noopener noreferrer">{t('so.invoice')}</a></p>
         )}
         <ul className="feed">
           {order.items.map((i) => <li key={i.name}>{i.quantity} × {i.name}</li>)}
         </ul>
-        <div className="row"><strong>Total</strong><span className="spacer" /><strong>{total}</strong></div>
+        <div className="row"><strong>{t('so.total')}</strong><span className="spacer" /><strong>{total}</strong></div>
       </Card>
     </Shell>
   );
 }
 
 function Shell({ children, shop }: { children: React.ReactNode; shop?: string }) {
+  const { t } = useT();
   return (
     <div>
-      <header className="shop-head"><h1 style={{ fontSize: 'clamp(1.1rem, 4vw, 1.5rem)' }}>Your order</h1><span className="spacer" /><Link to={shop && shop !== 'default' ? `/shop/${shop}` : '/shop'}>← Back to shop</Link></header>
+      <header className="shop-head"><h1 style={{ fontSize: 'clamp(1.1rem, 4vw, 1.5rem)' }}>{t('so.title')}</h1><span className="spacer" /><LanguageSwitch /><Link to={shop && shop !== 'default' ? `/shop/${shop}` : '/shop'}>{t('so.back')}</Link></header>
       <div className="shop-layout" style={{ gridTemplateColumns: '1fr', maxWidth: 640 }}><div className="grid">{children}</div></div>
     </div>
   );
 }
 
 function Message({ order, gaveUp, redirectedAsPaid }: { order: PublicOrderStatus; gaveUp: boolean; redirectedAsPaid: boolean }) {
+  const { t } = useT();
   if (order.status === 'CANCELLED') {
-    const refundNote = order.paymentStatus === 'REFUND_DUE' ? ' Your payment will be refunded.' : order.paymentStatus === 'REFUNDED' ? ' Your payment has been refunded.' : '';
-    return <div className="banner error">This order was cancelled.{refundNote}</div>;
+    const refundNote = order.paymentStatus === 'REFUND_DUE' ? t('so.cancelledRefundDue') : order.paymentStatus === 'REFUNDED' ? t('so.cancelledRefunded') : '';
+    return <div className="banner error">{t('so.cancelled')}{refundNote}</div>;
   }
-  if (order.paymentStatus === 'REFUNDED') {
-    return <div className="banner ok" role="status">Your payment has been refunded. It can take a few days to show up in your account.</div>;
-  }
-  if (order.paymentStatus === 'REFUND_DUE') {
-    return <div className="banner error">We received your payment but couldn't complete the order. A refund is on its way — sorry for the trouble.</div>;
-  }
+  if (order.paymentStatus === 'REFUNDED') return <div className="banner ok" role="status">{t('so.refunded')}</div>;
+  if (order.paymentStatus === 'REFUND_DUE') return <div className="banner error">{t('so.refundDue')}</div>;
   if (order.paymentStatus === 'PAID') {
     return order.status === 'PENDING'
-      ? <div className="banner ok" role="status">✅ Payment received. We'll confirm your order shortly.</div>
-      : <div className="banner ok" role="status">✅ Payment received — your order is {order.status === 'FULFILLED' ? 'fulfilled' : 'confirmed'}. Thank you!</div>;
+      ? <div className="banner ok" role="status">{t('so.paidPending')}</div>
+      : <div className="banner ok" role="status">{order.status === 'FULFILLED' ? t('so.paidFulfilled') : t('so.paidConfirmed')}</div>;
   }
   if (order.paymentMethod === 'ONLINE') {
-    if (redirectedAsPaid && !gaveUp) return <p>⏳ Confirming your payment with the bank… this usually takes a few seconds.</p>;
-    if (gaveUp) return <div className="banner error">We're still waiting for the payment confirmation. If you've already paid, we'll message you once it arrives — otherwise you can pay below.</div>;
-    return <p>⏳ Waiting for payment…</p>;
+    if (redirectedAsPaid && !gaveUp) return <p>{t('so.confirming')}</p>;
+    if (gaveUp) return <div className="banner error">{t('so.waitingConfirm')}</div>;
+    return <p>{t('so.waiting')}</p>;
   }
   return (
     <div className="banner ok">
-      ✅ Order placed. Pay cash on delivery.{' '}
-      {order.status === 'PENDING' ? "We'll confirm it shortly." : order.status === 'FULFILLED' ? 'It has been fulfilled.' : "It's confirmed and being prepared."}
+      {t('so.codPlaced')}{' '}
+      {order.status === 'PENDING' ? t('so.codPending') : order.status === 'FULFILLED' ? t('so.codFulfilled') : t('so.codConfirmed')}
     </div>
   );
 }
