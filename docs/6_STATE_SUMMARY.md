@@ -101,6 +101,7 @@
 
 ## Blocked
 - **T67** (2026-11-26): Script scripts/verify/real-services.mjs and runbook (DEPLOYMENT_GUIDE §5.8) are written and syntax/guard-checked, but the real run needs Razorpay TEST keys, a webhook secret and a WhatsApp test number from the owner; nothing has been verified against the real services.
+- **T117** (2026-11-30): Deferred by the owner's decision (Hindi for the administrative screens comes after the audit and deploy work). Not started; no code changes. Note: the engine's stop hook runs the gates without TEST_DATABASE_URL, so the database tests fail there even though 'TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/inventory_test node engine/engine.mjs gate' passes.
 
 ## Handoff — Release 5 progress
 - Approved: Phases 19, 20, 21, 22. Phase 23 (Analytics, language & polish) is approved (T111–T116 done). T116 (customer-facing Hindi: order page, bot text commands, payment messages) is done; T117 (administrative screens in Hindi) is filed. T67 (real WhatsApp/Razorpay verification) stays blocked on credentials.
